@@ -25,6 +25,8 @@ object LinkedInRelay {
     // للإشعار الفوري: وظايف تطبيقات أو AI Agents، مش حضوري ولا هايبرد
     private val FIT = Regex("android|kotlin|mobile|\\bios\\b|\\bapps?\\b|ai agent|agentic|llm|gen ?ai", RegexOption.IGNORE_CASE)
     private val ONSITE = Regex("on-?site|hybrid", RegexOption.IGNORE_CASE)
+    // إشعار فوري بس إذا العنوان نفسه بيقول فريلانس أو عقد؛ الباقي (وظائف دوام كامل) بيروح للـ Agent بصمت
+    private val FREELANCE = Regex("freelanc|contract|contractor|hourly|part[- ]?time|\\bgig\\b|project[- ]based|consultant", RegexOption.IGNORE_CASE)
     private val SENIOR = Regex("\\b(senior|sr\\.?|staff|lead|principal|head of|director|manager|architect)\\b", RegexOption.IGNORE_CASE)
 
     private fun get(url: String): String? {
@@ -102,7 +104,7 @@ object LinkedInRelay {
                     .put("created", System.currentTimeMillis() / 1000))
                 if (ok) {
                     count++
-                    if (FIT.containsMatchIn(title) && !ONSITE.containsMatchIn(place)) { fresh.add(Triple(title, company, "https://www.linkedin.com/jobs/view/$id/")); Jobs.savePhone(ctx, "LinkedIn", "$title · $company", "https://www.linkedin.com/jobs/view/$id/") }
+                    if (FIT.containsMatchIn(title) && FREELANCE.containsMatchIn(title) && !ONSITE.containsMatchIn(place)) { fresh.add(Triple(title, company, "https://www.linkedin.com/jobs/view/$id/")); Jobs.savePhone(ctx, "LinkedIn", "$title · $company", "https://www.linkedin.com/jobs/view/$id/") }
                 }
             }
             Thread.sleep(4000L + (Math.random() * 4000).toLong())
@@ -112,7 +114,7 @@ object LinkedInRelay {
         if (fresh.isNotEmpty()) {
             val (t, co, u) = fresh.first()
             val more = if (fresh.size > 1) " (+${fresh.size - 1})" else ""
-            Notify.show(ctx, Lang.t(ctx, "🔷 وظيفة Remote جديدة على LinkedIn$more", "🔷 New remote job on LinkedIn$more"),
+            Notify.show(ctx, Lang.t(ctx, "🔷 فريلانس جديد على LinkedIn$more", "🔷 New freelance job on LinkedIn$more"),
                 listOf(t, co).filter { it.isNotBlank() }.joinToString(" · "), Intent(Intent.ACTION_VIEW, Uri.parse(u)), 6)
         }
         return count
