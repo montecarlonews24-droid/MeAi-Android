@@ -18,7 +18,7 @@ object Notify {
     // للسجل: عناوين إشعارات الفرص اللي طلعت من آخر فحص
     private val posted = java.util.Collections.synchronizedList(mutableListOf<String>())
     fun drain(): String = synchronized(posted) { val t = posted.joinToString(" | "); posted.clear(); t }
-    private val JOB_IDS = setOf(2, 3, 4, 5, 6) // 2 = فرص الـ Agent، 3 = خمسات، 4 = مستقل، 5 = Freelancer، 6 = LinkedIn
+    private val JOB_IDS = setOf(2, 3, 4, 5, 6, 7) // 7 = Push من السيرفر، 2 = فرص الـ Agent، 3 = خمسات، 4 = مستقل، 5 = Freelancer، 6 = LinkedIn
 
     fun channel(ctx: Context) {
         ctx.getSystemService(NotificationManager::class.java)

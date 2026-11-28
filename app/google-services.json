@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "498561254814",
+    "firebase_url": "https://meai-agent-ee448-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "meai-agent-ee448",
+    "storage_bucket": "meai-agent-ee448.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:498561254814:android:7a8cef21b51c11b1e1028f",
+        "android_client_info": {
+          "package_name": "com.montecarlo.meai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEclZhpfEU1VLDehRaHgB1TudNmkaWz64"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

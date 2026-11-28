@@ -60,6 +60,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         ScoutWorker.schedule(this)
         JobsWorker.schedule(this)
         Keeper.start(this)
+        PushService.subscribe()
         Repo.cached(this)?.let { show(it) }
         load(null)
     }
