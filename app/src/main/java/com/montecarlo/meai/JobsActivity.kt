@@ -130,6 +130,9 @@ class JobsActivity : Activity() {
             }
             hnBtn = b
             btns.addView(b, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
+            btns.addView(pill(t("🤝 زبائن", "🤝 Clients"), C.PANEL, C.TEXT).apply {
+                setOnClickListener { startActivity(Intent(this@JobsActivity, ClientsActivity::class.java)) }
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
         }
         col.addView(btns, lp(top = 10))
 
