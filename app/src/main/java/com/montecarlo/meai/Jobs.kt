@@ -10,7 +10,9 @@ data class Lead(
     val why: String, val watch: String, val proposal: String,
     val fresh: Boolean = false,
     /** Freelancer: وقت نشر المشروع (ثواني)، ووقت آخر عدّ للعروض، وإذا صار زحمة (فوق 30 عرض) */
-    val postedAt: Long = 0, val bidsAt: String = "", val crowded: Boolean = false
+    val postedAt: Long = 0, val bidsAt: String = "", val crowded: Boolean = false,
+    /** وقت ما لقاها الـ Agent أول مرة (ملي ثانية) */
+    val foundAt: Long = 0
 )
 
 data class Skipped(val title: String, val url: String, val reason: String)
@@ -49,6 +51,53 @@ object Jobs {
             .sortedByDescending { it.at }
     }
 
+    // ---------- 🗑️ السلة: الفرص اللي زحتها (أو اللي صار عمرها أكثر من 3 أيام) بتضل فيها أسبوع وبعدين بتنمسح ----------
+    data class Trashed(val url: String, val title: String, val platform: String, val at: Long, val auto: Boolean)
+
+    const val TRASH_DAYS = 7
+    const val OLD_DAYS = 3
+
+    private fun trashArr(ctx: Context) =
+        runCatching { org.json.JSONArray(Repo.prefs(ctx).getString("trash", "[]")) }.getOrDefault(org.json.JSONArray())
+
+    fun trashed(ctx: Context): List<Trashed> {
+        val cut = System.currentTimeMillis() - TRASH_DAYS * 86400000L
+        val arr = trashArr(ctx)
+        val list = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .map { Trashed(it.optString("url"), it.optString("title"), it.optString("platform"), it.optLong("at"), it.optBoolean("auto")) }
+        val keep = list.filter { it.at >= cut && it.url.isNotBlank() }
+        if (keep.size != list.size) save(ctx, keep)   // أكثر من أسبوع بالسلة: بتنمسح نهائياً
+        return keep.sortedByDescending { it.at }
+    }
+
+    private fun save(ctx: Context, list: List<Trashed>) {
+        val arr = org.json.JSONArray()
+        list.takeLast(400).forEach {
+            arr.put(JSONObject().put("url", it.url).put("title", it.title).put("platform", it.platform).put("at", it.at).put("auto", it.auto))
+        }
+        Repo.prefs(ctx).edit().putString("trash", arr.toString()).apply()
+    }
+
+    fun trashedUrls(ctx: Context) = trashed(ctx).map { it.url }.toSet()
+
+    fun trash(ctx: Context, url: String, title: String, platform: String, auto: Boolean = false) {
+        if (url.isBlank()) return
+        val list = trashed(ctx).filter { it.url != url } + Trashed(url, title, platform, System.currentTimeMillis(), auto)
+        save(ctx, list)
+        // اللي ترجّعه بإيدك ما بترجع تنزل بالسلة لحالها
+        if (!auto) Repo.prefs(ctx).edit().remove("kept:$url").apply()
+    }
+
+    fun restore(ctx: Context, url: String) {
+        save(ctx, trashed(ctx).filter { it.url != url })
+        Repo.prefs(ctx).edit().putBoolean("kept:$url", true).apply()
+    }
+
+    fun emptyTrash(ctx: Context) = save(ctx, emptyList())
+
+    /** رجّعتها من السلة بإيدك: ما منرميها تلقائياً مرة ثانية */
+    fun kept(ctx: Context, url: String) = Repo.prefs(ctx).getBoolean("kept:$url", false)
+
     /** فوق هيك عدد عروض، فرصة Freelancer بتنخفى (إلا إذا قدّمت عليها) */
     const val MAX_BIDS = 30
 
@@ -75,7 +124,8 @@ object Jobs {
                 x.optInt("fit", 0).coerceIn(0, 10), x.lang("why", en), x.lang("watch", en), x.s("proposal"),
                 x.optBoolean("fresh", false),
                 x.optLong("postedAt", 0), x.s("bidsAt"),
-                x.optBoolean("crowded", false) || (x.s("platform") == "Freelancer" && (x.s("proposals").toIntOrNull() ?: 0) > MAX_BIDS)
+                x.optBoolean("crowded", false) || (x.s("platform") == "Freelancer" && (x.s("proposals").toIntOrNull() ?: 0) > MAX_BIDS),
+                runCatching { java.time.Instant.parse(x.s("foundAt")).toEpochMilli() }.getOrDefault(0L)
             )
         }
         val ra = root.optJSONArray("rejected")

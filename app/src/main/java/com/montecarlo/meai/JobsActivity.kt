@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -31,6 +32,8 @@ class JobsActivity : Activity() {
     private var shown = false
     private var last: JobsReport? = null
     private var hnBtn: TextView? = null
+    private var trashBtn: TextView? = null
+    private var trashMode = false
 
     // نفس الشاشة بتشتغل بوضعين: "شغل اليوم" (بدون Hacker News)، وصفحة Hacker News لحالها
     private val hnOnly by lazy { intent.getBooleanExtra(EXTRA_HN, false) }
@@ -134,7 +137,18 @@ class JobsActivity : Activity() {
                 setOnClickListener { startActivity(Intent(this@JobsActivity, ClientsActivity::class.java)) }
             }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
         }
-        col.addView(btns, lp(top = 10))
+        val tb = pill("🗑️", C.PANEL, C.TEXT).apply {
+            setOnClickListener {
+                trashMode = !trashMode
+                last?.let { show(it) }
+            }
+        }
+        trashBtn = tb
+        btns.addView(tb, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
+        col.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(btns)
+        }, lp(top = 10))
 
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(content, lp(top = 18))
@@ -202,9 +216,19 @@ class JobsActivity : Activity() {
         dateTv.text = fmt(r.date)
         content.removeAllViews()
 
+        autoTrashOld(r)
+        val bin = Jobs.trashed(this)
+        val gone = bin.map { it.url }.toSet()
+        trashBtn?.text = when {
+            trashMode -> t("⬅️ رجوع للفرص", "⬅️ Back to leads")
+            bin.isNotEmpty() -> "🗑️ ${bin.size}"
+            else -> "🗑️"
+        }
+        if (trashMode) { showTrash(bin); return }
+
         // كل صفحة بتعرض فرصها بس: Hacker News لحاله، والباقي بشغل اليوم
-        val leads = r.leads.filter { isHn(it) == hnOnly }
-        val rejected = r.rejected.filter { isHnUrl(it.url) == hnOnly }
+        val leads = r.leads.filter { isHn(it) == hnOnly && it.url !in gone }
+        val rejected = r.rejected.filter { isHnUrl(it.url) == hnOnly && it.url !in gone }
         hnBtn?.text = r.leads.count { isHn(it) && !Jobs.applied(this, it.url) }.let { if (it > 0) "🟧 Hacker News ($it)" else "🟧 Hacker News" }
 
         if (!hnOnly && r.summary.isNotBlank()) content.addView(tv(r.summary, 17f, C.TEXT).apply {
@@ -244,13 +268,16 @@ class JobsActivity : Activity() {
         if (!hnOnly) {
             val known = r.leads.map { it.url }.toSet()
             val skipped = r.rejected.map { it.url }.toSet()
-            val phone = Jobs.phoneLeads(this).filter { it.url !in known && !Jobs.applied(this, it.url) }
+            val phone = Jobs.phoneLeads(this).filter { it.url !in known && it.url !in gone && !Jobs.applied(this, it.url) }
             if (phone.isNotEmpty()) {
                 content.addView(h2(t("🔔 وصلك عنها إشعار (${phone.size})", "🔔 Alerted on your phone (${phone.size})")), lp(top = 26))
+                content.addView(tv(t("زيح أي فرصة عالشمال ⬅️ بتروح عالسلة 🗑️", "Swipe a lead left ⬅️ to send it to the trash 🗑️"), 12f, C.MUTED), lp(top = 2))
                 phone.take(20).forEach { p ->
                     val tag = if (p.url in skipped) t(" · رفضها الـ Agent", " · skipped by agent") else ""
-                    content.addView(tv(p.title, 16f, C.TEXT, true).apply { setOnClickListener { openUrl(p.url) } }, lp(top = 10))
-                    content.addView(tv("${p.platform} · ${since(p.at)}$tag", 13f, C.MUTED).apply { setOnClickListener { openUrl(p.url) } }, lp())
+                    val row = swipe(p.url, p.title, p.platform)
+                    row.addView(tv(p.title, 16f, C.TEXT, true).apply { setOnClickListener { openUrl(p.url) } }, lp(top = 10))
+                    row.addView(tv("${p.platform} · ${since(p.at)}$tag", 13f, C.MUTED).apply { setOnClickListener { openUrl(p.url) } }, lp())
+                    content.addView(row, lp())
                 }
             }
         }
@@ -262,9 +289,14 @@ class JobsActivity : Activity() {
 
         if (todo.isNotEmpty()) {
             content.addView(h2(t("الفرص حسب قد إيش بتناسبك", "Leads by how well they fit you")), lp(top = 26))
+            // ⭐ أفضل فرصة على مستقل: عرض واحد باليوم و10 بالشهر، فلازم يروح على الأقوى
+            val star = todo.filter { it.platform.equals("Mostaql", true) }
+                .maxWithOrNull(compareBy<Lead> { it.fit }.thenByDescending { it.proposals.toIntOrNull() ?: 0 }.thenBy { it.foundAt })
             todo.forEach {
-                content.addView(card(it), lp())
-                content.addView(View(this).apply { setBackgroundColor(C.LINE) }, lp(h = dp(1)))
+                val row = swipe(it.url, it.title, it.platform)
+                row.addView(card(it, it === star), lp())
+                row.addView(View(this).apply { setBackgroundColor(C.LINE) }, lp(h = dp(1)))
+                content.addView(row, lp())
             }
         } else if (leads.isNotEmpty() || hnOnly) {
             content.addView(tv(
@@ -288,10 +320,12 @@ class JobsActivity : Activity() {
         if (rejected.isNotEmpty()) {
             content.addView(h2(t("فرص رفضها الـ Agent", "Leads the agent skipped")), lp(top = 26))
             rejected.forEach { s ->
-                content.addView(tv(s.title, 15f, C.MUTED, true).apply {
+                val row = swipe(s.url, s.title, "")
+                row.addView(tv(s.title, 15f, C.MUTED, true).apply {
                     if (s.url.isNotBlank()) setOnClickListener { openUrl(s.url) }
                 }, lp(top = 8))
-                if (s.reason.isNotBlank()) content.addView(tv(s.reason, 14f, C.MUTED), lp())
+                if (s.reason.isNotBlank()) row.addView(tv(s.reason, 14f, C.MUTED), lp())
+                content.addView(row, lp())
             }
         }
     }
@@ -303,7 +337,59 @@ class JobsActivity : Activity() {
         else -> ""
     }
 
-    private fun card(x: Lead): View {
+    /** صف بينزاح عالشمال فبيروح عالسلة */
+    private fun swipe(url: String, title: String, platform: String) = SwipeRow(this) {
+        Jobs.trash(this, url, title, platform)
+        toast(t("انحطت بالسلة 🗑️ (بتضل فيها ${Jobs.TRASH_DAYS} أيام)", "Moved to trash 🗑️ (kept ${Jobs.TRASH_DAYS} days)"))
+        last?.let { show(it) }
+    }
+
+    /** أي فرصة صار عمرها أكثر من 3 أيام (وما قدّمت عليها) بتنزل بالسلة لحالها */
+    private fun autoTrashOld(r: JobsReport) {
+        val cut = System.currentTimeMillis() - Jobs.OLD_DAYS * 86400000L
+        val gone = Jobs.trashedUrls(this)
+        fun old(url: String, at: Long) = at in 1 until cut && url.isNotBlank() && url !in gone &&
+            !Jobs.applied(this, url) && !Jobs.kept(this, url)
+        r.leads.forEach { l ->
+            val at = if (l.postedAt > 0) l.postedAt * 1000 else l.foundAt
+            if (old(l.url, at)) Jobs.trash(this, l.url, l.title, l.platform, auto = true)
+        }
+        Jobs.phoneLeads(this).forEach { p -> if (old(p.url, p.at)) Jobs.trash(this, p.url, p.title, p.platform, auto = true) }
+    }
+
+    private fun showTrash(bin: List<Jobs.Trashed>) {
+        content.addView(h2(t("🗑️ السلة (${bin.size})", "🗑️ Trash (${bin.size})")), lp())
+        content.addView(tv(t(
+            "الفرص اللي زحتها، واللي صار عمرها أكثر من ${Jobs.OLD_DAYS} أيام. بتنمسح لحالها بعد ${Jobs.TRASH_DAYS} أيام.",
+            "Leads you swiped away, plus anything older than ${Jobs.OLD_DAYS} days. Deleted automatically after ${Jobs.TRASH_DAYS} days."),
+            14f, C.MUTED), lp(top = 4))
+        if (bin.isEmpty()) {
+            content.addView(tv(t("السلة فاضية.", "Trash is empty."), 15f, C.MUTED), lp(top = 20))
+            return
+        }
+        content.addView(pill(t("امسح الكل هلّق", "Empty trash now"), C.PANEL, C.TEXT).apply {
+            setOnClickListener {
+                Jobs.emptyTrash(this@JobsActivity)
+                last?.let { show(it) }
+            }
+        }, lp(WRAP_CONTENT, WRAP_CONTENT, 12))
+        bin.forEach { b ->
+            val left = (Jobs.TRASH_DAYS - (System.currentTimeMillis() - b.at) / 86400000L).coerceAtLeast(0)
+            content.addView(tv(b.title, 16f, C.TEXT, true).apply { setOnClickListener { openUrl(b.url) } }, lp(top = 16))
+            val info = listOf(b.platform, if (b.auto) t("قديمة", "old") else "", t("بتنمسح بعد $left يوم", "deleted in ${left}d"))
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            content.addView(tv(info, 13f, C.MUTED), lp())
+            content.addView(pill(t("↩️ رجّعها", "↩️ Restore"), C.PANEL, C.TEXT).apply {
+                setOnClickListener {
+                    Jobs.restore(this@JobsActivity, b.url)
+                    toast(t("رجعت للفرص", "Restored"))
+                    last?.let { show(it) }
+                }
+            }, lp(WRAP_CONTENT, WRAP_CONTENT, 6))
+        }
+    }
+
+    private fun card(x: Lead, star: Boolean = false): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(14), 0, dp(14))
@@ -318,7 +404,8 @@ class JobsActivity : Activity() {
             setPaddingRelative(dp(14), 0, 0, 0)
         }
         val applied = Jobs.applied(this, x.url)
-        txt.addView(tv((if (applied) "✅ " else "") + x.title, 18f, C.TEXT, true))
+        txt.addView(tv((if (applied) "✅ " else if (star) "⭐ " else "") + x.title, 18f, C.TEXT, true))
+        if (star && !applied) txt.addView(tv(t("⭐ أفضل فرصة على مستقل: حط عرضك اليومي عليها", "⭐ Best Mostaql lead: use today's bid here"), 13f, C.AMBER, true))
         if (x.fresh && !applied) txt.addView(tv(t("🆕 جديدة من آخر جولة", "🆕 New this run"), 13f, C.CYAN, true))
         val meta = listOf(x.platform, marketLabel(x.market), x.country, x.budget).filter { it.isNotBlank() }
             .joinToString(" · ")
