@@ -12,8 +12,8 @@ android {
         applicationId = "com.montecarlo.meai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 33
-        versionName = "2.0.4"
+        versionCode = 34
+        versionName = "2.0.5"
     }
 
     // مفتاح توقيع ثابت للنسخ التجريبية، عشان التحديثات تنزل فوق بعض بدون حذف

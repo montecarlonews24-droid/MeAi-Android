@@ -121,6 +121,12 @@ object Jobs {
     /** رجّعتها من السلة بإيدك: ما منرميها تلقائياً مرة ثانية */
     fun kept(ctx: Context, url: String) = Repo.prefs(ctx).getBoolean("kept:$url", false)
 
+    /** عربي أو إنجليزي وبس: أي حرف مش إنجليزي ومش عربي (é ü ß ç، روسي، صيني...) يعني لغة ثانية */
+    fun foreign(text: String): Boolean = text.any { c ->
+        c.isLetter() && c !in 'a'..'z' && c !in 'A'..'Z' && c.code !in 0x0600..0x06FF && c.code !in 0x0750..0x077F &&
+            c.code !in 0x08A0..0x08FF && c.code !in 0xFB50..0xFDFF && c.code !in 0xFE70..0xFEFF
+    }
+
     /** فوق هيك عدد عروض، فرصة Freelancer بتنخفى (إلا إذا قدّمت عليها) */
     const val MAX_BIDS = 30
 

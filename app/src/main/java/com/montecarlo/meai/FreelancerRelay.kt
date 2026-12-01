@@ -66,6 +66,7 @@ object FreelancerRelay {
                 // لغة المشروع غير الإنجليزي أو العربي (إندونيسي...): Freelancer ما بيخليك تقدّم عليه
                 val lang = p.optString("language", "en").lowercase()
                 if (lang.isNotBlank() && lang != "null" && lang !in setOf("en", "ar")) continue
+                if (Jobs.foreign(p.optString("title"))) continue   // عربي أو إنجليزي وبس
                 // جديد بس: آخر 3 ساعات، وعليه 15 عرض أو أقل
                 if (now - p.optLong("time_submitted", now) > 3 * 3600) continue
                 val bids = p.optJSONObject("bid_stats")?.optInt("bid_count", 0) ?: 0
