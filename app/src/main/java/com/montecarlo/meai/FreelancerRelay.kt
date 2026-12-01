@@ -40,7 +40,7 @@ object FreelancerRelay {
     /** بيرجع كم مشروع جديد مناسب لقى */
     fun sync(ctx: Context): Int {
         val prefs = Repo.prefs(ctx)
-        val sent = prefs.getStringSet("freelancerSent", emptySet())!!.toMutableSet()
+        val sent = Jobs.loadSeen(prefs, "freelancerSent")
         val first = sent.isEmpty() // أول مرة: منسجّل الموجود بدون إشعارات (عشان ما يطلع سيل إشعارات قديمة)
         val now = System.currentTimeMillis() / 1000
         val fresh = mutableListOf<Triple<String, String, String>>() // (العنوان، التفاصيل، الرابط)
@@ -88,11 +88,11 @@ object FreelancerRelay {
                 if (max < minNeeded) continue
                 val budget = "${b?.optDouble("minimum", 0.0)?.toInt() ?: 0}-${b?.optDouble("maximum", 0.0)?.toInt() ?: 0} ${cur?.optString("code") ?: "USD"}${if (hourly) "/hr" else ""}"
                 val detail = listOf(budget, "$bids bids", country).filter { it.isNotBlank() }.joinToString(" · ")
-                fresh.add(Triple(title, detail, "https://www.freelancer.com/projects/$seo")); Jobs.savePhone(ctx, "Freelancer", title, "https://www.freelancer.com/projects/$seo")
+                if (Jobs.savePhone(ctx, "Freelancer", title, "https://www.freelancer.com/projects/$seo")) fresh.add(Triple(title, detail, "https://www.freelancer.com/projects/$seo"))
             }
             Thread.sleep(800)
         }
-        prefs.edit().putStringSet("freelancerSent", sent.toList().takeLast(800).toSet()).apply()
+        prefs.edit().putString("freelancerSent.v2", Jobs.seenJson(sent, 3000)).apply()
         if (fresh.isNotEmpty()) {
             val (t, d, u) = fresh.first()
             val more = if (fresh.size > 1) " (+${fresh.size - 1})" else ""

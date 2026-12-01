@@ -14,7 +14,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -119,8 +118,22 @@ class JobsActivity : Activity() {
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         col.addView(top, lp())
 
+        // التاريخ وجنبه زر السلة 🗑️ (قبل كان طالع برا الشاشة)
+        val dateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
         dateTv = tv("", 15f, C.MUTED)
-        col.addView(dateTv, lp(top = 10))
+        dateRow.addView(dateTv, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val tb = pill("🗑️", C.PANEL, C.TEXT).apply {
+            setOnClickListener {
+                trashMode = !trashMode
+                last?.let { show(it) }
+            }
+        }
+        trashBtn = tb
+        dateRow.addView(tb, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        col.addView(dateRow, lp(top = 10))
 
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         btns.addView(pill(t("تحديث", "Refresh"), C.PANEL, C.TEXT).apply { setOnClickListener { load() } },
@@ -137,18 +150,7 @@ class JobsActivity : Activity() {
                 setOnClickListener { startActivity(Intent(this@JobsActivity, ClientsActivity::class.java)) }
             }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
         }
-        val tb = pill("🗑️", C.PANEL, C.TEXT).apply {
-            setOnClickListener {
-                trashMode = !trashMode
-                last?.let { show(it) }
-            }
-        }
-        trashBtn = tb
-        btns.addView(tb, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
-        col.addView(HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(btns)
-        }, lp(top = 10))
+        col.addView(btns, lp(top = 10))
 
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(content, lp(top = 18))
@@ -221,8 +223,8 @@ class JobsActivity : Activity() {
         val gone = bin.map { it.url }.toSet()
         trashBtn?.text = when {
             trashMode -> t("⬅️ رجوع للفرص", "⬅️ Back to leads")
-            bin.isNotEmpty() -> "🗑️ ${bin.size}"
-            else -> "🗑️"
+            bin.isNotEmpty() -> t("🗑️ السلة (${bin.size})", "🗑️ Trash (${bin.size})")
+            else -> t("🗑️ السلة", "🗑️ Trash")
         }
         if (trashMode) { showTrash(bin); return }
 

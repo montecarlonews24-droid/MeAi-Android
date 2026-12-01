@@ -94,7 +94,7 @@ object MostaqlRelay {
     /** بيرجع كم مشروع جديد انرفع */
     fun sync(ctx: Context): Int {
         val prefs = Repo.prefs(ctx)
-        val sent = prefs.getStringSet("mostaqlSent", emptySet())!!.toMutableSet()
+        val sent = Jobs.loadSeen(prefs, "mostaqlSent")
         val found = LinkedHashMap<String, String>() // رقم المشروع -> العنوان
         val status = StringBuilder()
         for (u in LISTS) {
@@ -135,7 +135,7 @@ object MostaqlRelay {
             if (ok) {
                 sent.add(id); count++
                 val offers = d.optInt("offers", -1)
-                if (APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title) && offers <= 15) { fresh.add(title to url); Jobs.savePhone(ctx, "Mostaql", title, url) }
+                if (APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title) && offers <= 15) { if (Jobs.savePhone(ctx, "Mostaql", title, url)) fresh.add(title to url) }
             }
             Thread.sleep(1200)
         }
@@ -145,7 +145,7 @@ object MostaqlRelay {
             .put("lists", status.toString().take(300))
             .put("found", found.size)
             .put("sent", count))
-        prefs.edit().putStringSet("mostaqlSent", sent.toList().takeLast(400).toSet()).apply()
+        prefs.edit().putString("mostaqlSent.v2", Jobs.seenJson(sent, 3000)).apply()
         // إشعار فوري من الموبايل لمشاريع التطبيقات، بدون ما نستنى جولة الـ Agent
         if (fresh.isNotEmpty()) {
             val (t, u) = fresh.first()

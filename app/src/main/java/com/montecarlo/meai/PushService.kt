@@ -33,7 +33,8 @@ class PushService : FirebaseMessagingService() {
                 val url = d["url"].orEmpty()
                 val title = d["title"].orEmpty()
                 val platform = d["platform"].orEmpty()
-                if (url.isNotBlank()) Jobs.savePhone(c, platform, title, url)
+                // نفس الفرصة وصل عنها إشعار قبل (من الموبايل أو من السيرفر): ما منرن مرة ثانية
+                if (url.isNotBlank() && !Jobs.savePhone(c, platform, title, url)) return
                 Notify.show(
                     c,
                     d["head"] ?: Lang.t(c, "💼 فرصة جديدة", "💼 New lead"),

@@ -28,10 +28,12 @@ object Jobs {
     /** الفرص اللي بعت عنها الموبايل إشعار فوري: بتنحفظ بالتطبيق (آخر 7 أيام) حتى لو الـ Agent لسا ما حكم عليها */
     data class PhoneLead(val platform: String, val title: String, val url: String, val at: Long)
 
-    fun savePhone(ctx: Context, platform: String, title: String, url: String) {
+    /** بترجع true إذا الفرصة جديدة. إذا وصلك عنها إشعار قبل (آخر 7 أيام) بترجع false، فما منرن مرة ثانية */
+    @Synchronized
+    fun savePhone(ctx: Context, platform: String, title: String, url: String): Boolean {
         val p = Repo.prefs(ctx)
         val arr = runCatching { org.json.JSONArray(p.getString("phoneLeads", "[]")) }.getOrDefault(org.json.JSONArray())
-        for (i in 0 until arr.length()) if (arr.optJSONObject(i)?.optString("url") == url) return
+        for (i in 0 until arr.length()) if (arr.optJSONObject(i)?.optString("url") == url) return false
         arr.put(JSONObject().put("platform", platform).put("title", title).put("url", url).put("at", System.currentTimeMillis()))
         val keep = org.json.JSONArray()
         val cut = System.currentTimeMillis() - 7L * 86400000
@@ -39,7 +41,28 @@ object Jobs {
             val o = arr.optJSONObject(i) ?: continue
             if (o.optLong("at") >= cut) keep.put(o)
         }
-        p.edit().putString("phoneLeads", keep.toString()).apply()
+        p.edit().putString("phoneLeads", keep.toString()).commit()
+        return true
+    }
+
+    /** أرقام المشاريع اللي شفناها، بالترتيب (القديم أول). قبل كانت Set بدون ترتيب، فلما تكبر كان ينمسح منها
+     *  أرقام عشوائية، منها الجديدة، فيرجع نفس المشروع يرن كل شوي */
+    fun loadSeen(prefs: android.content.SharedPreferences, key: String): LinkedHashSet<String> {
+        val out = LinkedHashSet<String>()
+        val v2 = prefs.getString("$key.v2", null)
+        if (v2 != null) {
+            val a = runCatching { org.json.JSONArray(v2) }.getOrNull()
+            if (a != null) for (i in 0 until a.length()) out.add(a.optString(i))
+        } else {
+            runCatching { prefs.getStringSet(key, emptySet()) }.getOrNull()?.let { out.addAll(it) }
+        }
+        return out
+    }
+
+    fun seenJson(seen: Collection<String>, max: Int): String {
+        val a = org.json.JSONArray()
+        seen.toList().takeLast(max).forEach { a.put(it) }
+        return a.toString()
     }
 
     fun phoneLeads(ctx: Context): List<PhoneLead> {

@@ -61,7 +61,7 @@ object RedditRelay {
     fun sync(ctx: Context): Int {
         val xml = get(FEED)
         val prefs = Repo.prefs(ctx)
-        val sent = prefs.getStringSet("redditSent", emptySet())!!.toMutableSet()
+        val sent = Jobs.loadSeen(prefs, "redditSent")
         var count = 0
         for (m in Regex("<entry>([\\s\\S]*?)</entry>").findAll(xml)) {
             val e = m.groupValues[1]
@@ -84,7 +84,7 @@ object RedditRelay {
             if (ok) { sent.add(id); count++ }
         }
         // منخلي آخر 300 بس عشان ما تكبر الذاكرة
-        prefs.edit().putStringSet("redditSent", sent.toList().takeLast(300).toSet()).apply()
+        prefs.edit().putString("redditSent.v2", Jobs.seenJson(sent, 1500)).apply()
         return count
     }
 }

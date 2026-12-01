@@ -71,7 +71,7 @@ object LinkedInRelay {
     /** بيرجع كم وظيفة جديدة انرفعت */
     fun sync(ctx: Context): Int {
         val prefs = Repo.prefs(ctx)
-        val sent = prefs.getStringSet("linkedinSent", emptySet())!!.toMutableSet()
+        val sent = Jobs.loadSeen(prefs, "linkedinSent")
         val combos = KEYWORDS.flatMap { k -> PLACES.map { p -> k to p } }
         val slot = (System.currentTimeMillis() / 3_600_000L).toInt()
         var count = 0
@@ -104,12 +104,12 @@ object LinkedInRelay {
                     .put("created", System.currentTimeMillis() / 1000))
                 if (ok) {
                     count++
-                    if (FIT.containsMatchIn(title) && FREELANCE.containsMatchIn(title) && !ONSITE.containsMatchIn(place)) { fresh.add(Triple(title, company, "https://www.linkedin.com/jobs/view/$id/")); Jobs.savePhone(ctx, "LinkedIn", "$title · $company", "https://www.linkedin.com/jobs/view/$id/") }
+                    if (FIT.containsMatchIn(title) && FREELANCE.containsMatchIn(title) && !ONSITE.containsMatchIn(place)) { if (Jobs.savePhone(ctx, "LinkedIn", "$title · $company", "https://www.linkedin.com/jobs/view/$id/")) fresh.add(Triple(title, company, "https://www.linkedin.com/jobs/view/$id/")) }
                 }
             }
             Thread.sleep(4000L + (Math.random() * 4000).toLong())
         }
-        prefs.edit().putStringSet("linkedinSent", sent.toList().takeLast(500).toSet()).apply()
+        prefs.edit().putString("linkedinSent.v2", Jobs.seenJson(sent, 2000)).apply()
         // إشعار فوري بصوت لأول وظيفة مناسبة (الـ Agent بيحكم عليها كمان بعدين وبيكتب العرض)
         if (fresh.isNotEmpty()) {
             val (t, co, u) = fresh.first()

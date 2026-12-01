@@ -100,7 +100,7 @@ object KhamsatRelay {
     /** بيرجع كم طلب جديد انرفع */
     fun sync(ctx: Context): Int {
         val prefs = Repo.prefs(ctx)
-        val sent = prefs.getStringSet("khamsatSent", emptySet())!!.toMutableSet()
+        val sent = Jobs.loadSeen(prefs, "khamsatSent")
         val found = LinkedHashMap<String, Pair<String, String>>() // رقم الطلب -> (المسار، العنوان)
         val status = StringBuilder()
         for (u in LISTS) {
@@ -148,7 +148,7 @@ object KhamsatRelay {
                 .put("text", d.optString("text"))
                 .put("offers", d.optInt("offers", -1))
                 .put("created", System.currentTimeMillis() / 1000))
-            if (ok) { sent.add(id); count++; if (APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title)) fresh.add(title to url); Jobs.savePhone(ctx, "Khamsat", title, url) }
+            if (ok) { sent.add(id); count++; if (Jobs.savePhone(ctx, "Khamsat", title, url) && APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title)) fresh.add(title to url) }
             Thread.sleep(1200)
         }
         // حالة آخر قراءة، عشان نعرف من تقرير الـ Agent إذا خمسات عم يفتح من الموبايل
@@ -158,7 +158,7 @@ object KhamsatRelay {
             .put("found", found.size)
             .put("sent", count))
         prefs.edit()
-            .putStringSet("khamsatSent", sent.toList().takeLast(400).toSet())
+            .putString("khamsatSent.v2", Jobs.seenJson(sent, 2000))
             .putLong("khamsatMaxId", maxOf(lastMax, found.keys.filter { it in sent }.mapNotNull { it.toLongOrNull() }.maxOrNull() ?: 0L))
             .apply()
         // إشعار فوري من الموبايل، بدون ما نستنى جولة الـ Agent (كل ساعتين)
