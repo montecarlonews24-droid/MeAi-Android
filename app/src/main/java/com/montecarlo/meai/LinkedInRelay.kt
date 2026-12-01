@@ -91,6 +91,8 @@ object LinkedInRelay {
                 if (title.isBlank()) continue
                 sent.add(id)
                 if (SENIOR.containsMatchIn(title)) continue
+                // عنوان مش بالإنجليزي (ألماني، فرنسي...): بدهم اللغة
+                if (Regex("[äöüßéèêàçñ]|\\b(entwickler|entwicklerin|développeur|développeuse|ingénieur|für|und|mit|desarrollador|sviluppatore|ontwikkelaar)\\b", RegexOption.IGNORE_CASE).containsMatchIn(title)) continue
                 val company = pick(card, "base-search-card__subtitle", "h4")
                 val place = pick(card, "job-search-card__location", "span")
                 // الهند وباكستان وبنغلادش: ما منرفعها أبداً
