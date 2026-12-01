@@ -17,7 +17,7 @@ import java.net.URLEncoder
 object FreelancerRelay {
     private val QUERIES = listOf("android app", "mobile app", "website to app", "google play", "ai agent", "kotlin", "vibe coding", "android ios app")
     private val FIT = Regex("android|mobile app|\\bapps?\\b|kotlin|apk|play store|google play|webview|website to app|ai agent|agentic|vibe ?cod|claude|chatgpt", RegexOption.IGNORE_CASE)
-    private val OFF = Regex("flutter|react native|unity|wordpress|shopify|logo|design only|seo|marketing|video|testers?\\b|reviews|installs|data entry|n8n|zapier|make\\.com|full[- ]?time|on-?site|hybrid|lead gen|client acquisition|business development|\\bb2b\\b|\\bsales\\b|project manager|product manager|scrum", RegexOption.IGNORE_CASE)
+    private val OFF = Regex("flutter|react native|unity|wordpress|shopify|logo|design only|seo|marketing|video|testers?\\b|reviews|installs|data entry|n8n|zapier|make\\.com|full[- ]?time|on-?site|hybrid|lead gen|client acquisition|business development|\\bb2b\\b|\\bsales\\b|project manager|product manager|scrum|buy approved|buy verified|\\bbuy (a |an )?(facebook|tiktok|google|apple|developer)|aged account|developer account for sale|promot|organic traffic|\\bugc\\b|influencer|\\d+\\+? (downloads|installs)|app install", RegexOption.IGNORE_CASE)
     private val BLOCK = setOf("India", "Pakistan", "Bangladesh")
     private const val MAX_BIDS = 15
     private const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36"
