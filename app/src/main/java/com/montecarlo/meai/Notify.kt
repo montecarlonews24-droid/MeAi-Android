@@ -50,17 +50,19 @@ object Notify {
             // منمسح القناة القديمة الصامتة
             ctx.getSystemService(NotificationManager::class.java).deleteNotificationChannel("job_alerts")
         }
-        // إشعار فرصة: الكبسة بتفتح شاشة الشغل بالتطبيق (الفرصة محفوظة هناك)، وزر "فتح الفرصة" بيفتح رابطها مباشرة
+        // إشعار فرصة: الكبسة بتفتح رابط الفرصة مباشرة (مستقل، Freelancer...)، وزر "شغل اليوم" بيفتح شاشة الشغل بالتطبيق
         val link = intent?.takeIf { it.action == Intent.ACTION_VIEW && it.data?.scheme?.startsWith("http") == true }
-        val main = if (loud && link != null) Intent(ctx, JobsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                   else intent ?: Intent(ctx, MainActivity::class.java)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val main = link ?: intent ?: Intent(ctx, MainActivity::class.java)
         val pi = PendingIntent.getActivity(
             ctx, id, main,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val linkPi = link?.let {
-            PendingIntent.getActivity(ctx, id + 1000, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        }
+        val jobsPi = if (loud && link != null) PendingIntent.getActivity(
+            ctx, id + 1000,
+            Intent(ctx, JobsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        ) else null
         val n = Notification.Builder(ctx, if (loud) JOBS else CH)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
@@ -70,8 +72,8 @@ object Notify {
             .setAutoCancel(true)
             .apply { if (loud) setCategory(Notification.CATEGORY_MESSAGE) }
             .apply {
-                if (loud && linkPi != null) addAction(
-                    Notification.Action.Builder(null, Lang.t(ctx, "فتح الفرصة", "Open lead"), linkPi).build()
+                if (jobsPi != null) addAction(
+                    Notification.Action.Builder(null, Lang.t(ctx, "💼 شغل اليوم", "💼 Today's work"), jobsPi).build()
                 )
             }
             .build()
