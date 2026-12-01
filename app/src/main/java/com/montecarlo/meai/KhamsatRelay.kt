@@ -90,8 +90,19 @@ object KhamsatRelay {
         // خمسات بيرتّب حسب آخر نشاط، فطلب قديم ممكن يطلع فوق: منقرأ "منذ ..." تبع الطلب نفسه (أول وحدة بعد العنوان)
         val age = Regex("منذ\\s+([^\\d]{0,3}\\d*\\s*[\\p{L}]+)").find(text, start)?.groupValues?.get(1) ?: ""
         val old = Regex("يوم|يومين|أيام|أسبوع|أسابيع|شهر|أشهر|سنة").containsMatchIn(age)
+        // عمر الطلب بالدقائق، عشان التطبيق يعرض وقت النشر الحقيقي، وما نرن على طلب صارله ساعة
+        val n = Regex("\\d+").find(age)?.value?.toIntOrNull() ?: 1
+        val mins = when {
+            age.isBlank() -> 0
+            Regex("ثاني|لحظ|الآن").containsMatchIn(age) -> 0
+            Regex("دقيق").containsMatchIn(age) -> n
+            Regex("ساعتين").containsMatchIn(age) -> 120
+            Regex("ساع").containsMatchIn(age) -> 60 * n
+            else -> 24 * 60
+        }
         return JSONObject()
             .put("offers", comments)
+            .put("mins", mins)
             .put("old", old)
             .put("text", text.substring(start).take(1800))
             .put("open", !closed)
@@ -148,7 +159,11 @@ object KhamsatRelay {
                 .put("text", d.optString("text"))
                 .put("offers", d.optInt("offers", -1))
                 .put("created", System.currentTimeMillis() / 1000))
-            if (ok) { sent.add(id); count++; if (Jobs.savePhone(ctx, "Khamsat", title, url) && APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title)) fresh.add(title to url) }
+            // منسجّل وقت النشر الحقيقي، ومنرن بس إذا الطلب جديد (أقل من 30 دقيقة) وعليه 10 تعليقات أو أقل
+            val mins = d.optInt("mins", 0)
+            val postedAt = System.currentTimeMillis() - mins * 60000L
+            val fresh30 = mins <= 30 && d.optInt("offers", -1) <= 10
+            if (ok) { sent.add(id); count++; if (Jobs.savePhone(ctx, "Khamsat", title, url, postedAt) && fresh30 && APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title)) fresh.add(title to url) }
             Thread.sleep(1200)
         }
         // حالة آخر قراءة، عشان نعرف من تقرير الـ Agent إذا خمسات عم يفتح من الموبايل

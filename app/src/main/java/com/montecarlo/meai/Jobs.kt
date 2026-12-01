@@ -30,11 +30,11 @@ object Jobs {
 
     /** بترجع true إذا الفرصة جديدة. إذا وصلك عنها إشعار قبل (آخر 7 أيام) بترجع false، فما منرن مرة ثانية */
     @Synchronized
-    fun savePhone(ctx: Context, platform: String, title: String, url: String): Boolean {
+    fun savePhone(ctx: Context, platform: String, title: String, url: String, at: Long = System.currentTimeMillis()): Boolean {
         val p = Repo.prefs(ctx)
         val arr = runCatching { org.json.JSONArray(p.getString("phoneLeads", "[]")) }.getOrDefault(org.json.JSONArray())
         for (i in 0 until arr.length()) if (arr.optJSONObject(i)?.optString("url") == url) return false
-        arr.put(JSONObject().put("platform", platform).put("title", title).put("url", url).put("at", System.currentTimeMillis()))
+        arr.put(JSONObject().put("platform", platform).put("title", title).put("url", url).put("at", at))
         val keep = org.json.JSONArray()
         val cut = System.currentTimeMillis() - 7L * 86400000
         for (i in maxOf(0, arr.length() - 60) until arr.length()) {
