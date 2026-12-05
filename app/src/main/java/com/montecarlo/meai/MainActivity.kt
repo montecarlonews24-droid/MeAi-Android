@@ -140,7 +140,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         speakBtn = pill(speakLabel, C.AMBER, 0xFF1A1205.toInt()).apply { setOnClickListener { speak() } }
         val arch = pill(t("الأرشيف", "Archive"), C.PANEL, C.TEXT).apply { setOnClickListener { archive() } }
-        val ref = pill(t("تحديث", "Refresh"), C.PANEL, C.TEXT).apply { setOnClickListener { load(null) } }
+        val ref = pill(t("تحديث", "Refresh"), C.PANEL, C.TEXT).apply { setOnClickListener { savedMode = false; load(null) } }
         listOf(speakBtn, arch, ref).forEachIndexed { i, v ->
             actions.addView(v, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
                 if (i > 0) marginStart = dp(8)
@@ -154,6 +154,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { startActivity(Intent(this@MainActivity, JobsActivity::class.java)) }
         }
         col.addView(jobs, lp(top = 10))
+
+        // 📌 الأفكار المحفوظة لبعدين
+        savedBtn = pill("", C.PANEL, C.TEXT).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                savedMode = !savedMode
+                report?.let { show(it) } ?: if (savedMode) showSaved() else Unit
+            }
+        }
+        col.addView(savedBtn, lp(top = 8))
+        paintSaved()
 
         content =LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(content, lp(top = 18))
@@ -198,10 +209,42 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         LocalDate.parse(d).format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", if (en) Locale.ENGLISH else Locale("ar")))
     }.getOrDefault(d)
 
+    private var savedMode = false
+    private lateinit var savedBtn: TextView
+
+    private fun paintSaved() {
+        val n = Saved.all(this).size
+        savedBtn.text = when {
+            savedMode -> t("⬅️ رجوع لأفكار اليوم", "⬅️ Back to today's ideas")
+            n > 0 -> t("📌 أفكاري المحفوظة ($n)", "📌 Saved ideas ($n)")
+            else -> t("📌 أفكاري المحفوظة", "📌 Saved ideas")
+        }
+    }
+
+    private fun showSaved() {
+        content.removeAllViews()
+        paintSaved()
+        val list = Saved.all(this)
+        content.addView(h2(t("📌 أفكاري المحفوظة (${list.size})", "📌 Saved ideas (${list.size})")), lp())
+        content.addView(tv(t("أفكار حفظتها لبعدين. بتضل هون لحد ما تشيلها بإيدك.",
+            "Ideas you saved for later. They stay until you remove them."), 14f, C.MUTED), lp(top = 4))
+        if (list.isEmpty()) {
+            content.addView(tv(t("لسا ما حفظت ولا فكرة. افتح أي فكرة واكبس 📌 احفظها لبعدين.",
+                "No saved ideas yet. Open an idea and tap 📌 Save for later."), 15f, C.MUTED), lp(top = 20))
+            return
+        }
+        list.forEach {
+            content.addView(card(it), lp())
+            content.addView(View(this).apply { setBackgroundColor(C.LINE) }, lp(h = dp(1)))
+        }
+    }
+
     private fun show(r: Report) {
         report = r
         dateTv.text = fmt(r.date)
         content.removeAllViews()
+        paintSaved()
+        if (savedMode) { showSaved(); return }
 
         content.addView(tv(r.summary, 17f, C.TEXT).apply {
             background = GradientDrawable().apply {
@@ -237,7 +280,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "Hid $hidden idea(s) you marked not for you. New ideas come tomorrow."), 14f, C.MUTED), lp(top = 10))
 
         if (r.rejected.isNotEmpty()) {
-            content.addView(h2(t("أفكار رفضها محمد", "Ideas the agent rejected")), lp(top = 26))
+            content.addView(h2(t("أفكار رفضها الـ Agent", "Ideas the agent rejected")), lp(top = 26))
             r.rejected.forEach { rj ->
                 content.addView(tv(rj.name, 16f, C.MUTED, true), lp(top = 8))
                 if (rj.reason.isNotBlank()) content.addView(tv(rj.reason, 14f, C.MUTED), lp())
@@ -327,6 +370,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         votes.addView(up, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         votes.addView(down, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) })
         details.addView(votes, lp(WRAP_CONTENT, WRAP_CONTENT, 14))
+
+        // 📌 احفظها لبعدين (ما بتأثر على تعلّم الـ Agent)
+        val saveLabel = { if (Saved.has(this, x.name)) t("📌 محفوظة ✓ (اكبس لتشيلها)", "📌 Saved ✓ (tap to remove)") else t("📌 احفظها لبعدين", "📌 Save for later") }
+        val save = pill(saveLabel(), C.PANEL, C.TEXT)
+        save.setOnClickListener {
+            val on = Saved.toggle(this, x)
+            save.text = saveLabel()
+            toast(if (on) t("انحفظت بأفكارك المحفوظة 📌", "Saved 📌") else t("انشالت من المحفوظة", "Removed from saved"))
+            if (savedMode && !on) showSaved() else paintSaved()
+        }
+        details.addView(save, lp(WRAP_CONTENT, WRAP_CONTENT, 10))
 
         // 🔨 ابنيها
         val buildLabel = { if (Builds.requested(this, x.name)) t("📋 شوف خطة البناء", "📋 View build plan") else t("🔨 ابنيها", "🔨 Build it") }
