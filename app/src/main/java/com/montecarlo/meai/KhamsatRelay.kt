@@ -162,7 +162,8 @@ object KhamsatRelay {
             // منسجّل وقت النشر الحقيقي، ومنرن بس إذا الطلب جديد (أقل من 30 دقيقة) وعليه 10 تعليقات أو أقل
             val mins = d.optInt("mins", 0)
             val postedAt = System.currentTimeMillis() - mins * 60000L
-            val fresh30 = mins <= 30 && d.optInt("offers", -1) <= 10
+            val fresh30 = mins <= 30 && d.optInt("offers", -1) <= 10 &&
+                Fit.reject(title, d.optString("text")) == null && Fit.strong(title, d.optString("text"))
             if (ok) { sent.add(id); count++; if (Jobs.savePhone(ctx, "Khamsat", title, url, postedAt) && fresh30 && APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title)) fresh.add(title to url) }
             Thread.sleep(1200)
         }

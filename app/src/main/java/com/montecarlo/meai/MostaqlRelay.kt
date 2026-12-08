@@ -84,10 +84,22 @@ object MostaqlRelay {
         val budget = Regex("\\$\\s?[\\d,.]+\\s*-\\s*\\$\\s?[\\d,.]+").find(text)?.value ?: ""
         val offers = Regex("عدد العروض\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull() ?: -1
         val open = !Regex("حالة المشروع\\s*(مغلق|مكتمل|ملغي|بانتظار)").containsMatchIn(text)
+        // عمر المشروع بالدقائق ("تاريخ النشر منذ 7 ساعات")
+        val age = Regex("تاريخ النشر\\s*(منذ\\s*[^0-9]*\\d*\\s*\\S+|منذ\\s*\\S+)").find(text)?.value ?: ""
+        val n = Regex("\\d+").find(age)?.value?.toIntOrNull() ?: 1
+        val mins = when {
+            age.isBlank() -> 0
+            Regex("ثاني|لحظ|الآن").containsMatchIn(age) -> 0
+            Regex("دقيق").containsMatchIn(age) -> n
+            Regex("ساعتين").containsMatchIn(age) -> 120
+            Regex("ساع").containsMatchIn(age) -> 60 * n
+            else -> 24 * 60
+        }
         return JSONObject()
             .put("text", text.substring(start).take(1800))
             .put("budget", budget)
             .put("offers", offers)
+            .put("mins", mins)
             .put("open", open)
     }
 
@@ -135,7 +147,12 @@ object MostaqlRelay {
             if (ok) {
                 sent.add(id); count++
                 val offers = d.optInt("offers", -1)
-                if (APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title) && offers <= 15) { if (Jobs.savePhone(ctx, "Mostaql", title, url)) fresh.add(title to url) }
+                val mins = d.optInt("mins", 0)
+                val text = d.optString("text")
+                // بيرن بس: شغل Moe بالزبط، مش Flutter/PHP مخفي بالوصف، مش مشروع ضخم بميزانية صغيرة، عمره أقل من ساعة، وعليه 10 عروض أو أقل
+                val ring = APP.containsMatchIn(title) && !NOT_DEV.containsMatchIn(title) && offers <= 10 && mins <= 60 &&
+                    Fit.reject(title, text, d.optString("budget")) == null && Fit.strong(title, text)
+                if (Jobs.savePhone(ctx, "Mostaql", title, url, System.currentTimeMillis() - mins * 60000L) && ring) fresh.add(title to url)
             }
             Thread.sleep(1200)
         }

@@ -47,7 +47,7 @@ object FreelancerRelay {
         for (q in QUERIES) {
             val body = get(
                 "https://www.freelancer.com/api/projects/0.1/projects/active/?query=" + URLEncoder.encode(q, "UTF-8") +
-                    "&limit=20&job_details=true&user_details=true&user_country_details=true"
+                    "&limit=20&full_description=true&job_details=true&user_details=true&user_country_details=true"
             ) ?: continue
             val res = runCatching { JSONObject(body).getJSONObject("result") }.getOrNull() ?: continue
             val users = res.optJSONObject("users") ?: JSONObject()
@@ -68,9 +68,9 @@ object FreelancerRelay {
                 if (lang.isNotBlank() && lang != "null" && lang !in setOf("en", "ar")) continue
                 if (Jobs.foreign(p.optString("title"))) continue   // عربي أو إنجليزي وبس
                 // جديد بس: آخر 3 ساعات، وعليه 15 عرض أو أقل
-                if (now - p.optLong("time_submitted", now) > 3 * 3600) continue
+                if (now - p.optLong("time_submitted", now) > 3600) continue   // عمره أقل من ساعة
                 val bids = p.optJSONObject("bid_stats")?.optInt("bid_count", 0) ?: 0
-                if (bids > MAX_BIDS) continue
+                if (bids > 10) continue
                 val skills = (0 until (p.optJSONArray("jobs")?.length() ?: 0))
                     .joinToString(", ") { p.optJSONArray("jobs")!!.optJSONObject(it)?.optString("name") ?: "" }
                 if (!FIT.containsMatchIn("$title $skills") || OFF.containsMatchIn(title)) continue
@@ -88,6 +88,10 @@ object FreelancerRelay {
                 val minNeeded = if (hourly) 10.0 else 100.0
                 if (max < minNeeded) continue
                 val budget = "${b?.optDouble("minimum", 0.0)?.toInt() ?: 0}-${b?.optDouble("maximum", 0.0)?.toInt() ?: 0} ${cur?.optString("code") ?: "USD"}${if (hourly) "/hr" else ""}"
+                val desc = p.optString("description").ifBlank { p.optString("preview_description") }
+                val usd = if (hourly) max * 40 else max   // بالساعة: تقريباً أسبوع شغل
+                if (Fit.reject(title, "$skills $desc", usd.toInt().toString()) != null) continue
+                if (!Fit.strong(title, "$skills $desc")) continue
                 val detail = listOf(budget, "$bids bids", country).filter { it.isNotBlank() }.joinToString(" · ")
                 if (Jobs.savePhone(ctx, "Freelancer", title, "https://www.freelancer.com/projects/$seo")) fresh.add(Triple(title, detail, "https://www.freelancer.com/projects/$seo"))
             }
