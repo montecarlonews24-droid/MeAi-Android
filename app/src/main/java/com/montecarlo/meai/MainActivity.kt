@@ -270,12 +270,15 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         content.addView(h2(t("الأفكار حسب قوة الفرصة", "Ideas by opportunity")), lp(top = 26))
         // الأفكار اللي قلت عنها "مش لإلي" ما بتطلع (والـ Agent بيتعلم منها وبيجيب غيرها بالجولة الجاية)
-        val shown = r.ideas.filter { Feedback.local(this, it.name) != "down" }
-        val hidden = r.ideas.size - shown.size
+        // المحفوظة بتنتقل لـ "أفكاري المحفوظة" وبتختفي من هون
+        val saved = r.ideas.count { Saved.has(this, it.name) }
+        val shown = r.ideas.filter { Feedback.local(this, it.name) != "down" && !Saved.has(this, it.name) }
+        val hidden = r.ideas.size - shown.size - saved
         shown.forEach {
             content.addView(card(it), lp())
             content.addView(View(this).apply { setBackgroundColor(C.LINE) }, lp(h = dp(1)))
         }
+        if (saved > 0) content.addView(tv(t("📌 $saved فكرة انتقلت لأفكارك المحفوظة.", "📌 $saved idea(s) moved to Saved ideas."), 14f, C.MUTED), lp(top = 10))
         if (hidden > 0) content.addView(tv(t("خبّيت $hidden فكرة قلت عنها مش لإلك. بكرا بتجيك أفكار جديدة بدالها.",
             "Hid $hidden idea(s) you marked not for you. New ideas come tomorrow."), 14f, C.MUTED), lp(top = 10))
 
@@ -378,7 +381,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val on = Saved.toggle(this, x)
             save.text = saveLabel()
             toast(if (on) t("انحفظت بأفكارك المحفوظة 📌", "Saved 📌") else t("انشالت من المحفوظة", "Removed from saved"))
-            if (savedMode && !on) showSaved() else paintSaved()
+            if (savedMode) { if (!on) showSaved() } else report?.let { show(it) } ?: paintSaved()
         }
         details.addView(save, lp(WRAP_CONTENT, WRAP_CONTENT, 10))
 
