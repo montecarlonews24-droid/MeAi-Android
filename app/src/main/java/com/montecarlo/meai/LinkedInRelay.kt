@@ -61,6 +61,17 @@ object LinkedInRelay {
         }
     }
 
+    // الوصف الكامل: حضوري، تصريح عمل أمريكي، أو تقنية مش تبعتك (Flutter...) = ما منرن
+    private val OFFICE = Regex("\\bin[- ]office\\b|days? (a|per) week in (the )?office|general vicinity|commut(e|ing) distance|on-?site (role|position|only)|\\bhybrid\\b|must relocate|relocation required|authori[sz](ation|ed) to work in the (us|u\\.s\\.|united states)|no (visa )?sponsorship|not offer visa|without (requiring )?(visa )?sponsorship|us citizens? only|green card|security clearance", RegexOption.IGNORE_CASE)
+
+    /** null = مناسبة ترن، غير هيك سبب الرفض */
+    private fun detailBlock(id: String): String? {
+        val html = get("https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/$id") ?: return "no page"
+        val text = plain(html)
+        if (OFFICE.containsMatchIn(text)) return "office/US"
+        return Fit.reject("", text)
+    }
+
     @Suppress("DEPRECATION")
     private fun plain(html: String): String =
         Html.fromHtml(html).toString().replace(Regex("\\s+"), " ").trim()
@@ -105,7 +116,7 @@ object LinkedInRelay {
                     .put("created", System.currentTimeMillis() / 1000))
                 if (ok) {
                     count++
-                    if (FIT.containsMatchIn(title) && FREELANCE.containsMatchIn(title) && !ONSITE.containsMatchIn(place)) { if (Jobs.savePhone(ctx, "LinkedIn", "$title · $company", "https://www.linkedin.com/jobs/view/$id/")) fresh.add(Triple(title, company, "https://www.linkedin.com/jobs/view/$id/")) }
+                    if (FIT.containsMatchIn(title) && FREELANCE.containsMatchIn(title) && !ONSITE.containsMatchIn(place) && Fit.reject(title) == null && detailBlock(id) == null) { if (Jobs.savePhone(ctx, "LinkedIn", "$title · $company", "https://www.linkedin.com/jobs/view/$id/")) fresh.add(Triple(title, company, "https://www.linkedin.com/jobs/view/$id/")) }
                 }
             }
             Thread.sleep(4000L + (Math.random() * 4000).toLong())
