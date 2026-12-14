@@ -272,7 +272,7 @@ class JobsActivity : Activity() {
             val skipped = r.rejected.map { it.url }.toSet()
             val phone = Jobs.phoneLeads(this).filter { it.url !in known && it.url !in gone && !Jobs.applied(this, it.url) }
             if (phone.isNotEmpty()) {
-                content.addView(h2(t("🔔 وصلك عنها إشعار (${phone.size})", "🔔 Alerted on your phone (${phone.size})")), lp(top = 26))
+                content.addView(h2(t("📱 لقطها الموبايل (${phone.size})", "📱 Caught by your phone (${phone.size})")), lp(top = 26))
                 content.addView(tv(t("زيح أي فرصة عالشمال ⬅️ بتروح عالسلة 🗑️", "Swipe a lead left ⬅️ to send it to the trash 🗑️"), 12f, C.MUTED), lp(top = 2))
                 phone.take(20).forEach { p ->
                     val tag = if (p.url in skipped) t(" · رفضها الـ Agent", " · skipped by agent") else ""

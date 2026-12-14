@@ -26,7 +26,7 @@ object MostaqlRelay {
     // للإشعار الفوري بس: شغل تطبيقات أندرويد فعلاً (الباقي بيحكم عليه الـ Agent)
     private val APP = Regex("تطبيق|أندرويد|اندرويد|android|apk|aab|play|جوجل بلاي|قوقل بلاي|متجر جوجل|تحويل موقع|webview|kotlin|كوتلن", RegexOption.IGNORE_CASE)
     // تصميم وتسويق: كلمة "تطبيق" فيها بس مش شغل برمجة، فما منبعت إلها إشعار
-    private val NOT_DEV = Regex("تصميم|مصمم|figma|فيجما|wireframe|ui/ux|هوية|شعار|لوجو|logo|تسويق|ماركيتنج|marketing|إعلان|اعلان|حملات|سوشيال|مونتاج|فيديو|كتابة|محتوى|ترجمة|seo", RegexOption.IGNORE_CASE)
+    private val NOT_DEV = Regex("تصميم|مصمم|figma|فيجما|wireframe|ui/ux|هوية|شعار|لوجو|logo|تسويق|ماركيتنج|marketing|إعلان|اعلان|حملات|سوشيال|مونتاج|موشن|جرافيك|فيديو|كتابة|محتوى|ترجمة|seo|توثيق|تحقق هوية|verification", RegexOption.IGNORE_CASE)
     // تطبيقات أندرويد ونشر Google Play وAI Agents (البوتات والأتمتة ما بتنرفع؛ الـ Agent بيحكم على الباقي)
     private val RELEVANT = Regex("تطبيق|أندرويد|اندرويد|android|موبايل|جوال|\\bapps?\\b|apk|aab|play|متجر جوجل|قوقل بلاي|جوجل بلاي|webview|تحويل موقع|kotlin|كوتلن|ذكاء اصطناعي|ذكاء إصطناعي|\\bai\\b|agent|agentic|وكيل|وكلاء|كلود|claude|chatgpt|شات جي بي تي|vibe", RegexOption.IGNORE_CASE)
     private val OFF = Regex("flutter|فلاتر|react native|ios فقط|آيفون فقط|ووردبريس|wordpress|شوبيفاي|متجر سلة|منصة زد|تصميم شعار|لوجو|مونتاج|كتابة محتوى|ترجمة|إعلانات ممولة|أتمتة|اتمتة|n8n|zapier|واتساب|واتس اب|تيليجرام|تلغرام|انستجرام|انستغرام|دوام حضوري|حضوري|مدرب|يوجهني|تدريب نموذج|langchain|مختبرين|تقييمات|مدير مشاريع|مدير مشروع|مسؤول تشغيل|مبيعات|استقطاب|مندوب", RegexOption.IGNORE_CASE)
@@ -131,7 +131,7 @@ object MostaqlRelay {
         val fresh = mutableListOf<Pair<String, String>>()
         for ((id, title) in found) {
             if (id in sent) continue
-            if (!RELEVANT.containsMatchIn(title) || OFF.containsMatchIn(title)) { sent.add(id); continue }
+            if (!RELEVANT.containsMatchIn(title) || OFF.containsMatchIn(title) || NOT_DEV.containsMatchIn(title)) { sent.add(id); continue }
             if (opened >= 8) break // ما منفتح أكثر من 8 صفحات بالمرة الوحدة
             opened++
             val url = "https://mostaql.com/project/$id"
