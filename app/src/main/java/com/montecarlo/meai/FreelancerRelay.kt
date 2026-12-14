@@ -93,7 +93,7 @@ object FreelancerRelay {
                 if (Fit.reject(title, "$skills $desc", usd.toInt().toString()) != null) continue
                 if (!Fit.strong(title, "$skills $desc")) continue
                 val detail = listOf(budget, "$bids bids", country).filter { it.isNotBlank() }.joinToString(" · ")
-                if (Jobs.savePhone(ctx, "Freelancer", title, "https://www.freelancer.com/projects/$seo")) fresh.add(Triple(title, detail, "https://www.freelancer.com/projects/$seo"))
+                if (Jobs.savePhone(ctx, "Freelancer", title, "https://www.freelancer.com/projects/$seo", p.optLong("time_submitted", now) * 1000L)) fresh.add(Triple(title, detail, "https://www.freelancer.com/projects/$seo"))
             }
             Thread.sleep(800)
         }

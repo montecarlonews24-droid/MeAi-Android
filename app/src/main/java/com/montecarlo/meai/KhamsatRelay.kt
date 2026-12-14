@@ -95,9 +95,15 @@ object KhamsatRelay {
         val mins = when {
             age.isBlank() -> 0
             Regex("ثاني|لحظ|الآن").containsMatchIn(age) -> 0
+            Regex("دقيقتين").containsMatchIn(age) -> 2
             Regex("دقيق").containsMatchIn(age) -> n
             Regex("ساعتين").containsMatchIn(age) -> 120
             Regex("ساع").containsMatchIn(age) -> 60 * n
+            Regex("يومين").containsMatchIn(age) -> 2 * 1440
+            Regex("يوم|أيام|ايام").containsMatchIn(age) -> 1440 * n
+            Regex("أسبوعين|اسبوعين").containsMatchIn(age) -> 14 * 1440
+            Regex("أسبوع|اسبوع|أسابيع|اسابيع").containsMatchIn(age) -> 7 * 1440 * n
+            Regex("شهر|أشهر|اشهر").containsMatchIn(age) -> 30 * 1440 * n
             else -> 24 * 60
         }
         return JSONObject()

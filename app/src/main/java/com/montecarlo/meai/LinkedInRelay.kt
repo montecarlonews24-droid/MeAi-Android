@@ -79,6 +79,15 @@ object LinkedInRelay {
     private fun pick(card: String, cls: String, tag: String): String =
         Regex("$cls[^>]*>([\\s\\S]*?)</$tag>").find(card)?.groupValues?.get(1)?.let { plain(it) } ?: ""
 
+    /** وقت النشر الحقيقي من "2 hours ago" بالبطاقة */
+    private fun postedAt(card: String): Long {
+        val now = System.currentTimeMillis()
+        val m = Regex("(\\d+)\\s+(minute|hour|day|week|month)s?\\s+ago", RegexOption.IGNORE_CASE).find(plain(card)) ?: return now
+        val n = m.groupValues[1].toLong()
+        val unit = when (m.groupValues[2].lowercase()) { "minute" -> 60_000L; "hour" -> 3_600_000L; "day" -> 86_400_000L; "week" -> 7 * 86_400_000L; else -> 30 * 86_400_000L }
+        return now - n * unit
+    }
+
     /** بيرجع كم وظيفة جديدة انرفعت */
     fun sync(ctx: Context): Int {
         val prefs = Repo.prefs(ctx)
@@ -116,7 +125,7 @@ object LinkedInRelay {
                     .put("created", System.currentTimeMillis() / 1000))
                 if (ok) {
                     count++
-                    if (FIT.containsMatchIn(title) && FREELANCE.containsMatchIn(title) && !ONSITE.containsMatchIn(place) && Fit.reject(title) == null && detailBlock(id) == null) { if (Jobs.savePhone(ctx, "LinkedIn", "$title · $company", "https://www.linkedin.com/jobs/view/$id/")) fresh.add(Triple(title, company, "https://www.linkedin.com/jobs/view/$id/")) }
+                    if (FIT.containsMatchIn(title) && FREELANCE.containsMatchIn(title) && !ONSITE.containsMatchIn(place) && Fit.reject(title) == null && detailBlock(id) == null) { if (Jobs.savePhone(ctx, "LinkedIn", "$title · $company", "https://www.linkedin.com/jobs/view/$id/", postedAt(card))) fresh.add(Triple(title, company, "https://www.linkedin.com/jobs/view/$id/")) }
                 }
             }
             Thread.sleep(4000L + (Math.random() * 4000).toLong())
